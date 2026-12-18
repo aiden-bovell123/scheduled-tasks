@@ -1,50 +1,42 @@
-import requests
-import smtplib
-import datetime
 import os
+import smtplib
+
+import requests
 
 
-alarm = [(7,15)]
-
-s = True
-while s == True:
-    now = datetime.datetime.now()
+END_POINT = "https://api.openweathermap.org/data/2.5/forecast"
 
 
-    if (now.hour,now.minute)in alarm:
+def main():
+    my_email = os.environ["MY_EMAIL_ADRESS"]
+    my_password = os.environ["MY_APP_PASSWORD"]
+    api_key = os.environ["THE_API"]
+
+    parameters = {
+        "lat": 13.91,
+        "lon": 60.98,
+        "appid": api_key,
+    }
+
+    response = requests.get(END_POINT, params=parameters, timeout=30)
+    response.raise_for_status()
+    weather_data = response.json()
+
+    will_rain = any(
+        int(hour_data["weather"][0]["id"]) < 700
+        for hour_data in weather_data["list"]
+    )
+
+    if will_rain:
+        with smtplib.SMTP("smtp.gmail.com", 587) as connection:
+            connection.starttls()
+            connection.login(my_email, my_password)
+            connection.sendmail(
+                from_addr=my_email,
+                to_addrs=my_email,
+                msg="Subject:Quick weather Alert\n\nBring an umbrella",
+            )
 
 
-        end_point = "https://api.openweathermap.org/data/2.5/forecast"
-
-        MY_EMAIL=os.environ.get("MY_EMAIL_ADRESS")
-        MY_PASSWORD=os.environ.get("MY_APP_PASSWORD")
-
-        api =os.environ.get("THE_API")
-
-        parameters = {
-            "lat": 13.91,
-            "lon": 60.98,
-            "appid": api
-        }
-
-        response = requests.get(end_point, params=parameters)
-        response.raise_for_status()
-        weather_data = response.json()
-
-
-        will_rain = False
-        for hour_data in weather_data["list"]:
-            condition_code = hour_data["weather"][0]["id"]
-            if int(condition_code) < 700:
-                will_rain = True
-        if will_rain:
-            with smtplib.SMTP("smtp.gmail.com") as connection:
-                    connection.starttls()
-                    connection.login(MY_EMAIL, MY_PASSWORD)
-                    connection.sendmail(
-                        from_addr=MY_EMAIL,
-                        to_addrs=MY_EMAIL,
-                        msg="Subject:Quick weather Alert\n\nbring an umbrella")
-                    break
-
-
+if __name__ == "__main__":
+    main()
